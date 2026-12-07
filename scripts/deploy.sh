@@ -27,6 +27,7 @@ healthy() {
 }
 
 if healthy; then
+  git tag -f "deployed-$(date +%Y%m%d-%H%M%S)-$NEW" > /dev/null
   echo "Deployed $NEW and the health check passed."
 else
   echo "Health check failed. Rolling back to $PREVIOUS."
