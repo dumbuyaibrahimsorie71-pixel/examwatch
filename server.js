@@ -8,10 +8,16 @@ const PORT = parseInt(process.env.PORT, 10) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const APP_VERSION = process.env.APP_VERSION || 'dev';
+// BASE_PATH lets the app live under a path such as /examwatch/waec. Default is the site root.
+const MOUNT = (() => {
+  const cleaned = (process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '');
+  return cleaned ? `/${cleaned}` : '';
+})();
 const startedAt = new Date();
 
 const app = express();
 app.disable('x-powered-by');
+app.set('strict routing', true); // /path and /path/ are different, needed for the redirect below
 app.set('trust proxy', 1); // Nginx sits in front of this process
 
 // Security headers. HSTS is set by Nginx once HTTPS is active.
@@ -41,21 +47,25 @@ app.use(
 );
 
 // Health endpoint used by Docker, PM2 checks, the deploy script and uptime monitors.
-app.get('/health', (req, res) => {
+function health(req, res) {
   res.set('Cache-Control', 'no-store');
   res.json({
     status: 'ok',
     app: 'examwatch',
     version: APP_VERSION,
     env: NODE_ENV,
+    basePath: MOUNT || '/',
     startedAt: startedAt.toISOString(),
     uptimeSeconds: Math.round(process.uptime())
   });
-});
+}
+app.get('/health', health);
+if (MOUNT) app.get(`${MOUNT}/health`, health);
 
 // The service worker and the shell must always be revalidated so new releases reach users.
 const publicDir = path.join(__dirname, 'public');
-app.use(
+const site = express.Router();
+site.use(
   express.static(publicDir, {
     etag: true,
     setHeaders(res, filePath) {
@@ -69,12 +79,19 @@ app.use(
   })
 );
 
+if (MOUNT) {
+  // The app uses relative links, so the address must end with a slash.
+  app.get(MOUNT, (req, res) => res.redirect(301, `${MOUNT}/`));
+  app.get('/', (req, res) => res.redirect(302, `${MOUNT}/`));
+}
+app.use(MOUNT || '/', site);
+
 app.use((req, res) => {
   res.status(404).type('text/plain').send('Not found');
 });
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`ExamWatch ${APP_VERSION} (${NODE_ENV}) listening on ${HOST}:${PORT}`);
+  console.log(`ExamWatch ${APP_VERSION} (${NODE_ENV}) listening on ${HOST}:${PORT}${MOUNT || '/'}`);
 });
 
 // Let PM2 and Docker stop the process cleanly.
