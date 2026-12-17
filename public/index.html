@@ -226,6 +226,9 @@
 
   /* Login screen */
   .login-screen{position:fixed;inset:0;background:linear-gradient(155deg,var(--teal-950),#081D1F);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .login-screen::before{content:"";position:absolute;inset:0;background:url("waec-pattern.png") 0 0/480px 480px repeat;opacity:.11;pointer-events:none;}
+  .login-card{position:relative;z-index:1;}
+  .login-disclaimer{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11px;color:var(--slate-400);padding:0 16px;z-index:1;}
   .login-card{background:var(--paper-50);border-radius:14px;max-width:860px;width:100%;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);display:grid;grid-template-columns:1fr 1fr;}
   .login-side{background:var(--teal-950);color:#fff;padding:40px 34px;display:flex;flex-direction:column;justify-content:center;}
   .login-side img{width:76px;height:76px;margin-bottom:16px;}
@@ -454,6 +457,7 @@
       <button type="button" id="openStatusLookupBtn" style="width:100%;background:none;border:none;color:var(--slate-600);font-size:12px;text-decoration:underline;margin-top:14px;cursor:pointer;">Submitted an anonymous report? Check its status →</button>
     </div>
   </div>
+  <div class="login-disclaimer">ExamWatch is an independent project. Not affiliated with WAEC.</div>
 </div>
 
 <!-- ANONYMOUS STATUS LOOKUP MODAL -->

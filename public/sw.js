@@ -1,11 +1,12 @@
 /* ExamWatch service worker: caches the self-contained application shell for offline reopening. */
-const CACHE_NAME = "examwatch-shell-v3";
+const CACHE_NAME = "examwatch-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./waec-pattern.png"
 ];
 
 self.addEventListener("install", event => {

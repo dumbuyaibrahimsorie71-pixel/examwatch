@@ -23,7 +23,7 @@ Browser -> Nginx (80/443, HTTPS) -> Node server on 127.0.0.1:3000 (PM2) -> stati
 
 | Path | Purpose |
 | --- | --- |
-| `public/` | The ExamWatch app (unchanged from the dissertation prototype) |
+| `public/` | The ExamWatch app and its static files (WAEC watermark pattern included) |
 | `server.js` | Express server, security headers, `/health` endpoint |
 | `Dockerfile`, `docker-compose.yml` | Two-stage image, non-root user, health check |
 | `ecosystem.config.js` | PM2 process definition |
