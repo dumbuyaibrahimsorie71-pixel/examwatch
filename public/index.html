@@ -227,6 +227,9 @@
   /* Login screen */
   .login-screen{position:fixed;inset:0;background:linear-gradient(155deg,var(--teal-950),#081D1F);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;}
   .login-screen::before{content:"";position:absolute;inset:0;background:url("waec-pattern.png") 0 0/480px 480px repeat;opacity:.11;pointer-events:none;}
+  .btn-wa{display:block;text-align:center;width:100%;margin-top:14px;padding:10px 14px;border-radius:8px;border:1px solid #1f8a4c;color:#14663a;font-size:12.5px;font-weight:600;text-decoration:none;background:#f1faf4;}
+  .btn-wa:hover{background:#e0f3e7;}
+  .wa-note{font-size:11px;color:var(--slate-600);text-align:center;margin-top:6px;}
   .login-card{position:relative;z-index:1;}
   .login-disclaimer{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11px;color:var(--slate-400);padding:0 16px;z-index:1;}
   .login-card{background:var(--paper-50);border-radius:14px;max-width:860px;width:100%;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);display:grid;grid-template-columns:1fr 1fr;}
@@ -455,6 +458,8 @@
       <div class="field"><label for="loginPassword">Password</label><input class="input" type="password" id="loginPassword" placeholder="Demo password: demo1234" value="demo1234"></div>
       <button class="btn btn-primary" id="loginBtn" style="width:100%;">Sign In</button>
       <button type="button" id="openStatusLookupBtn" style="width:100%;background:none;border:none;color:var(--slate-600);font-size:12px;text-decoration:underline;margin-top:14px;cursor:pointer;">Submitted an anonymous report? Check its status →</button>
+      <a id="waReportBtn" class="btn-wa" href="#" target="_blank" rel="noopener" style="display:none;">Report on WhatsApp</a>
+      <div class="wa-note" id="waNote" style="display:none;">Opens WhatsApp with a report template. Not an emergency service.</div>
     </div>
   </div>
   <div class="login-disclaimer">ExamWatch is an independent project. Not affiliated with WAEC.</div>
@@ -2855,6 +2860,34 @@ document.getElementById("logoutBtn").addEventListener("click", ()=>{
 });
 
 /* ================= ANONYMOUS STATUS LOOKUP ================= */
+/* ================= WHATSAPP REPORT BUTTON ================= */
+(function(){
+  const btn = document.getElementById("waReportBtn");
+  const note = document.getElementById("waNote");
+  if(!btn) return;
+  fetch("config.json", {cache:"no-store"})
+    .then(r => r.ok ? r.json() : null)
+    .then(cfg => {
+      const num = cfg && String(cfg.whatsappNumber || "").replace(/\D/g,"");
+      if(!num || num.length < 8) return;
+      const text = [
+        "ExamWatch report",
+        "(Not an emergency service. Please do not confront anyone, and do not send exam questions or answers.)",
+        "",
+        "District / community:",
+        "Centre or nearby landmark:",
+        "Examination and paper:",
+        "Date and time:",
+        "What I saw or heard:",
+        "Did I see it myself, or was I told? (first-hand / second-hand):"
+      ].join("\n");
+      btn.href = "https://wa.me/" + num + "?text=" + encodeURIComponent(text);
+      btn.style.display = "block";
+      if(note) note.style.display = "block";
+    })
+    .catch(() => {});
+})();
+
 document.getElementById("openStatusLookupBtn").addEventListener("click", ()=>{
   document.getElementById("loginScreen").style.display = "none";
   document.getElementById("statusLookupScreen").style.display = "flex";

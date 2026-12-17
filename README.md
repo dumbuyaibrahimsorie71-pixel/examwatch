@@ -36,7 +36,7 @@ Browser -> Nginx (80/443, HTTPS) -> Node server on 127.0.0.1:3000 (PM2) -> stati
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. `NODE_ENV`, `PORT`, `HOST`, `APP_VERSION` and `BASE_PATH` are supported. `BASE_PATH` (for example `/examwatch/waec`) serves the app under that path. The `.env` file is never committed.
+Copy `.env.example` to `.env`. `NODE_ENV`, `PORT`, `HOST`, `APP_VERSION` and `BASE_PATH` are supported. `BASE_PATH` (for example `/examwatch/waec`) serves the app under that path. `WHATSAPP_NUMBER` (digits only, with country code) turns on the Report on WhatsApp button on the login page. The `.env` file is never committed.
 
 ## Run locally
 

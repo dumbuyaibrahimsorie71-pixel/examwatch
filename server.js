@@ -62,6 +62,15 @@ function health(req, res) {
 app.get('/health', health);
 if (MOUNT) app.get(`${MOUNT}/health`, health);
 
+// Public settings the page can read. The WhatsApp number comes from the environment,
+// so it is never stored in the repository.
+function siteConfig(req, res) {
+  res.set('Cache-Control', 'no-store');
+  res.json({ whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '') });
+}
+app.get('/config.json', siteConfig);
+if (MOUNT) app.get(`${MOUNT}/config.json`, siteConfig);
+
 // The service worker and the shell must always be revalidated so new releases reach users.
 const publicDir = path.join(__dirname, 'public');
 const site = express.Router();

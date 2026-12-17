@@ -1,5 +1,5 @@
 /* ExamWatch service worker: caches the self-contained application shell for offline reopening. */
-const CACHE_NAME = "examwatch-shell-v4";
+const CACHE_NAME = "examwatch-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -34,12 +34,26 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).then(response => {
-        if (response && response.ok) {
+        const isShell = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+        if (response && response.ok && isShell) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
         }
         return response;
       }).catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
+
+  if (url.pathname.endsWith("/config.json")) {
+    event.respondWith(
+      fetch(request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(request))
     );
     return;
   }
