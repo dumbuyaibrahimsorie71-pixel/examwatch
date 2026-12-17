@@ -26,6 +26,8 @@ Browser -> Nginx (80/443, HTTPS) -> Node server on 127.0.0.1:3000 (PM2) -> stati
 | `public/` | The ExamWatch app and its static files (WAEC watermark pattern included) |
 | `server.js` | Express server, security headers, `/health` endpoint |
 | `Dockerfile`, `docker-compose.yml` | Two-stage image, non-root user, health check |
+| `lib/`, `tests/` | WhatsApp bot: conversation flow, webhook router, storage, automated tests |
+| `scripts/simulate-whatsapp.js` | Chat with the bot from the terminal, no WhatsApp needed |
 | `ecosystem.config.js` | PM2 process definition |
 | `nginx/examwatch.conf` | Reverse proxy, gzip, rate limiting |
 | `scripts/harden.sh` | One-time server hardening (user, SSH, UFW, Fail2ban) |
@@ -46,6 +48,29 @@ npm start
 ```
 
 Open http://localhost:3000 and http://localhost:3000/health.
+
+## WhatsApp reporting bot
+
+People can send a report to the ExamWatch WhatsApp number as a short chat. The bot asks for the district, exam centre, exam and paper, date and time, what happened, and whether the reporter saw it or was told. It shows a summary, and after the reporter replies YES it saves the report and gives a reference such as `EW-ABC12`. Sending `STATUS EW-ABC12` checks a report. `CANCEL` stops a report.
+
+How it works:
+
+```
+WhatsApp -> Meta Cloud API -> POST /webhook/whatsapp -> conversation flow -> data/store.json
+Staff tools -> GET /api/reports (x-api-key header)
+```
+
+Privacy and safety choices:
+
+- Phone numbers are never saved. A one-way hash links the messages of one chat together.
+- The staff list never includes any reporter details.
+- In production the webhook refuses any request that is not signed with `WHATSAPP_APP_SECRET`.
+- Repeated messages from WhatsApp are ignored, and each chat is limited to 5 reports a day.
+- Reports are kept in `data/`, which is not committed to Git.
+
+Try it without WhatsApp. Start the server, then in a second terminal run `node scripts/simulate-whatsapp.js http://localhost:3000/webhook/whatsapp` and chat as a pretend reporter. Run the automated tests with `npm test`.
+
+Going live needs a Meta developer account, a WhatsApp Business number and a public HTTPS address for the webhook. The values go in `.env` (see `.env.example`).
 
 ## Docker
 

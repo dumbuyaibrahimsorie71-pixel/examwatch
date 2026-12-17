@@ -16,6 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - name: Start the server and call /health
         run: |
           PORT=3000 node server.js &

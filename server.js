@@ -3,6 +3,9 @@
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+require('./lib/env').loadEnv(); // reads the optional .env file before settings are used
+const { Store } = require('./lib/store');
+const { createWhatsAppRouter } = require('./lib/router');
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -70,6 +73,10 @@ function siteConfig(req, res) {
 }
 app.get('/config.json', siteConfig);
 if (MOUNT) app.get(`${MOUNT}/config.json`, siteConfig);
+
+// WhatsApp reporting bot: webhook for Meta plus a protected list of reports for staff.
+const store = new Store(process.env.DATA_DIR || path.join(__dirname, 'data'));
+app.use(createWhatsAppRouter({ store }));
 
 // The service worker and the shell must always be revalidated so new releases reach users.
 const publicDir = path.join(__dirname, 'public');

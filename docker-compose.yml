@@ -4,6 +4,8 @@ services:
       context: .
       args:
         APP_VERSION: ${APP_VERSION:-dev}
+    volumes:
+      - examwatch-data:/app/data   # keeps WhatsApp reports when the container is rebuilt
     image: examwatch:${APP_VERSION:-dev}
     container_name: examwatch
     restart: unless-stopped
@@ -14,3 +16,6 @@ services:
       PORT: "3000"
       HOST: 0.0.0.0
       APP_VERSION: ${APP_VERSION:-dev}
+
+volumes:
+  examwatch-data:
