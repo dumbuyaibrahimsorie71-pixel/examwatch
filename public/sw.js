@@ -1,5 +1,5 @@
 /* ExamWatch service worker: caches the self-contained application shell for offline reopening. */
-const CACHE_NAME = "examwatch-shell-v5";
+const CACHE_NAME = "examwatch-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -44,6 +44,8 @@ self.addEventListener("fetch", event => {
     );
     return;
   }
+
+  if (url.pathname.includes("/api/")) return; // staff data goes straight to the network and is never saved
 
   if (url.pathname.endsWith("/config.json")) {
     event.respondWith(

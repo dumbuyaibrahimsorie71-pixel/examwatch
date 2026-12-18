@@ -62,6 +62,21 @@ test('flow: non-text messages get a polite reply and status checks work', () => 
   assert.match(handleMessage({ text: 'status ew-zzzzz', session: null }).replies[0], /could not find/);
 });
 
+test('flow: natural answers to the source question are understood', () => {
+  const ask = answer => {
+    let out = handleMessage({ text: 'hi', session: null });
+    for (const x of ['a', 'b', 'c', 'd', 'e']) out = handleMessage({ text: x, session: out.session });
+    return handleMessage({ text: answer, session: out.session, makeRef: () => 'EW-TEST2' });
+  };
+  const sawIt = out => out.session && out.session.step === 'confirm' && out.session.answers.firstHand;
+  assert.strictEqual(sawIt(ask('yes i saw them')), true);
+  assert.strictEqual(sawIt(ask('1')), true);
+  assert.strictEqual(ask('I was told by a friend').session.answers.firstHand, false);
+  assert.strictEqual(ask('I did not see it myself').session.answers.firstHand, false);
+  assert.strictEqual(ask('2').session.answers.firstHand, false);
+  assert.match(ask('maybe').replies[0], /reply 1 or 2/i);
+});
+
 test('signature check accepts the right secret and rejects the wrong one', () => {
   const raw = Buffer.from('{"a":1}');
   const good = 'sha256=' + crypto.createHmac('sha256', 's3cret').update(raw).digest('hex');

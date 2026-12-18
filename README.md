@@ -10,7 +10,8 @@ Live site: https://your-domain-here
 
 - The app stores data in the browser (localStorage). Nothing is shared between users or devices.
 - Login runs in the browser and is for demonstration only. Do not enter real candidate data.
-- The SMS fallback is simulated and WhatsApp is not connected.
+- The SMS fallback is simulated. The WhatsApp bot works with a built-in simulator, and is not yet connected to a real WhatsApp number.
+- Reports that arrive through the WhatsApp bot are saved on the server, not in the browser.
 
 ## How it is put together
 

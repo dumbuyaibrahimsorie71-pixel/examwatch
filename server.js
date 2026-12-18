@@ -76,7 +76,9 @@ if (MOUNT) app.get(`${MOUNT}/config.json`, siteConfig);
 
 // WhatsApp reporting bot: webhook for Meta plus a protected list of reports for staff.
 const store = new Store(process.env.DATA_DIR || path.join(__dirname, 'data'));
-app.use(createWhatsAppRouter({ store }));
+const whatsappRouter = createWhatsAppRouter({ store });
+app.use(whatsappRouter);
+if (MOUNT) app.use(MOUNT, whatsappRouter); // lets the staff page use a relative address
 
 // The service worker and the shell must always be revalidated so new releases reach users.
 const publicDir = path.join(__dirname, 'public');

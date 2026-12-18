@@ -1009,6 +1009,22 @@
       </div>
     </div>
 
+    <!-- WHATSAPP REPORTS -->
+    <div class="view" id="view-waReports" hidden>
+      <div class="locked-banner">Reports sent by members of the public through WhatsApp. Reporter phone numbers are never stored or shown here.</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0;">
+        <input class="input" type="password" id="waKeyInput" placeholder="Staff access key" autocomplete="off" style="max-width:280px;">
+        <button class="btn btn-primary" id="waLoadBtn" type="button">Load reports</button>
+        <span id="waMsg" style="font-size:12.5px;color:var(--slate-600);"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Reference</th><th>Received</th><th>District</th><th>Centre</th><th>Exam</th><th>When</th><th>What happened</th><th>Source</th><th>Status</th></tr></thead>
+          <tbody id="waTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- LOGIN HISTORY -->
     <div class="view" id="view-loginHistory" hidden>
       <div class="locked-banner">Every sign-in, sign-out, failed attempt and account lockout, with the date, month, year and time. Accounts lock for 5 minutes after 5 wrong passwords.</div>
@@ -1209,6 +1225,7 @@ const navByRole = {
   waec: [
     {key:"queue", label:"Escalation Queue", icon:'<path d="M12 9v4M12 17h.01M10.3 3.9L2.8 17a2 2 0 001.7 3h15a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>'},
     {key:"incidents", label:"All Incidents", icon:'<path d="M8 3h8l3 3v15H5V6z"/><path d="M9 12h6M9 16h6M9 8h3"/>'},
+    {key:"waReports", label:"WhatsApp Reports", icon:'<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>'},
     {key:"analytics", label:"Analytics", icon:'<path d="M4 19V5M4 19h16M8 19v-6M13 19V9m5 10v-4"/>'},
     {key:"access", label:"Invigilator Access Window", icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'},
     {key:"audit", label:"Activity Log", icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>', divider:true, section:"System"},
@@ -1218,6 +1235,7 @@ const navByRole = {
   ministry: [
     {key:"ministry", label:"National Overview", icon:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'},
     {key:"ministryQueue", label:"MBSSE Referrals", icon:'<path d="M12 9v4M12 17h.01M10.3 3.9L2.8 17a2 2 0 001.7 3h15a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>'},
+    {key:"waReports", label:"WhatsApp Reports", icon:'<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>'},
     {key:"analytics", label:"Analytics", icon:'<path d="M4 19V5M4 19h16M8 19v-6M13 19V9m5 10v-4"/>'},
     {key:"audit", label:"Activity Log", icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>', divider:true, section:"System"},
     {key:"faq", label:"Help & FAQ", icon:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.2 1.8-2.2 3.3M12 16.5h.01"/>'},
@@ -1230,6 +1248,7 @@ const titles = {
   report:["Report Incident","Log a suspected digital malpractice case in real time"],
   sms:["SMS Fallback (Offline)","Report incidents by text message, no internet required"],
   incidents:["Incident Log","Reported cases and their current status"],
+  waReports:["WhatsApp Reports","Reports received through the ExamWatch WhatsApp bot"],
   queue:["Escalation Queue","High-severity cases requiring liaison review"],
   ministry:["National Overview","Aggregated malpractice trends across districts"],
   ministryQueue:["MBSSE Referrals","Cases WAEC has referred to the Ministry for decision, with a comment thread to respond"],
@@ -1598,6 +1617,7 @@ function switchView(key){
   if(key==="access") renderAccessWindow();
   if(key==="audit") renderAudit();
   if(key==="faq") renderFaq();
+  if(key==="waReports") initWaReports();
   if(key==="sms") initSmsView();
   closeSidebarMobile();
 }
@@ -2860,6 +2880,53 @@ document.getElementById("logoutBtn").addEventListener("click", ()=>{
 });
 
 /* ================= ANONYMOUS STATUS LOOKUP ================= */
+/* ================= WHATSAPP REPORTS (staff page) ================= */
+function waRows(list, message){
+  const body = document.getElementById("waTableBody");
+  if(!list.length){
+    body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--slate-600);padding:26px;">${escapeHTML(message)}</td></tr>`;
+    return;
+  }
+  body.innerHTML = list.map(r => `<tr>
+    <td class="id-mono" style="white-space:nowrap;">${escapeHTML(r.ref)}</td>
+    <td style="white-space:nowrap;">${escapeHTML(new Date(r.createdAt).toLocaleString())}</td>
+    <td>${escapeHTML(r.district)}</td><td>${escapeHTML(r.centre)}</td><td>${escapeHTML(r.exam)}</td>
+    <td>${escapeHTML(r.when)}</td><td>${escapeHTML(r.what)}</td>
+    <td>${r.firstHand ? "Saw it" : "Was told"}</td><td>${escapeHTML(r.status)}</td></tr>`).join("");
+}
+async function loadWaReports(){
+  const input = document.getElementById("waKeyInput");
+  const msg = document.getElementById("waMsg");
+  const key = input.value.trim();
+  if(!key){ msg.textContent = "Enter the staff access key first."; return; }
+  msg.textContent = "Loading...";
+  try{
+    const res = await fetch("api/reports", { headers:{ "x-api-key": key }, cache:"no-store" });
+    if(res.status === 401){
+      try{ sessionStorage.removeItem("ewStaffKey"); }catch(e){}
+      msg.textContent = "That key was not accepted.";
+      waRows([], "Enter the correct staff access key to load reports.");
+      return;
+    }
+    if(res.status === 503){ msg.textContent = "The staff service is not switched on for this server."; return; }
+    if(!res.ok) throw new Error("status " + res.status);
+    const data = await res.json();
+    try{ sessionStorage.setItem("ewStaffKey", key); }catch(e){}
+    msg.textContent = data.reports.length + " report(s) loaded.";
+    waRows(data.reports, "No WhatsApp reports have been received yet.");
+  }catch(e){
+    msg.textContent = "Could not reach the server.";
+  }
+}
+function initWaReports(){
+  let saved = "";
+  try{ saved = sessionStorage.getItem("ewStaffKey") || ""; }catch(e){}
+  if(saved){ document.getElementById("waKeyInput").value = saved; loadWaReports(); }
+  else waRows([], "Enter the staff access key to load reports.");
+}
+document.getElementById("waLoadBtn").addEventListener("click", loadWaReports);
+document.getElementById("waKeyInput").addEventListener("keydown", e => { if(e.key === "Enter") loadWaReports(); });
+
 /* ================= WHATSAPP REPORT BUTTON ================= */
 (function(){
   const btn = document.getElementById("waReportBtn");
