@@ -112,7 +112,7 @@ test('webhook: verification handshake and unsigned traffic rules', async () => {
 test('webhook: a chat becomes a stored report, repeats are ignored, phone is not stored', async () => {
   const { store, server, base } = await startApp({ STAFF_API_KEY: 'a-long-staff-key-123' });
   const phone = '23276111222';
-  const lines = ['hi', 'Bo', 'Bo Government School', 'WASSCE English Paper 1', 'Monday', 'Phones were used in the hall', '2', 'yes'];
+  const lines = ['2220', 'Bo', 'Bo Government School', 'WASSCE English Paper 1', 'Monday', 'Phones were used in the hall', '2', 'yes'];
   let last;
   for (let i = 0; i < lines.length; i++) last = await say(base, `m${i}`, phone, lines[i]);
   assert.match(last.body.replies[0], /EW-[A-Z0-9]{5}/);
@@ -137,4 +137,57 @@ test('staff API stays switched off without a strong key', async () => {
   const res = await fetch(`${base}/api/reports`);
   assert.strictEqual(res.status, 503);
   server.close();
+});
+
+test('staff can change a status, and the reporter sees it with STATUS', async () => {
+  const { store, server, base } = await startApp({ STAFF_API_KEY: 'a-long-staff-key-123' });
+  const phone = '23277333444';
+  const lines = ['2220', 'Kenema', 'Kenema Secondary', 'WASSCE Biology Paper 1', 'Friday', 'Answers shared by text', '1', 'yes'];
+  let last;
+  for (let i = 0; i < lines.length; i++) last = await say(base, `s${i}`, phone, lines[i]);
+  const ref = last.body.replies[0].match(/EW-[A-Z0-9]{5}/)[0];
+
+  const headers = { 'content-type': 'application/json', 'x-api-key': 'a-long-staff-key-123' };
+  const noKey = await fetch(`${base}/api/reports/${ref}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'Resolved' }) });
+  assert.strictEqual(noKey.status, 401);
+  const bad = await fetch(`${base}/api/reports/${ref}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'Banana' }) });
+  assert.strictEqual(bad.status, 400);
+  const missing = await fetch(`${base}/api/reports/EW-AAAAA`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'Resolved' }) });
+  assert.strictEqual(missing.status, 404);
+
+  const ok = await fetch(`${base}/api/reports/${ref}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'Under review', note: 'Invigilators have been contacted.' }) });
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual((await ok.json()).report.status, 'Under review');
+  assert.strictEqual(store.findReport(ref).history.length, 1);
+
+  const check = await say(base, 's99', phone, `status ${ref}`);
+  assert.match(check.body.replies[0], /Current status: Under review/);
+  assert.match(check.body.replies[0], /Invigilators have been contacted/);
+
+  const list = await (await fetch(`${base}/api/reports`, { headers })).json();
+  assert.ok(list.statuses.includes('Resolved'));
+  server.close();
+});
+
+test('start word: 2220 begins a report, other text gets a short menu', async () => {
+  const { server, base } = await startApp({});
+  const hello = await say(base, 'k1', '23278111000', 'hello');
+  assert.match(hello.body.replies[0], /send 2220/i);
+  assert.ok(!/Which district/.test(hello.body.replies[0]));
+  const start = await say(base, 'k2', '23278111000', '2220');
+  assert.match(start.body.replies[0], /Which district/);
+  await say(base, 'k3', '23278111000', 'Bo');
+  const again = await say(base, 'k4', '23278111000', '2220'); // typing it again starts fresh
+  assert.match(again.body.replies[0], /Which district/);
+  server.close();
+});
+
+test('start word can be changed or switched off', async () => {
+  const custom = await startApp({ START_KEYWORD: 'REPORT' });
+  assert.match((await say(custom.base, 'c1', '23278222000', '2220')).body.replies[0], /send REPORT/);
+  assert.match((await say(custom.base, 'c2', '23278222000', 'report')).body.replies[0], /Which district/);
+  custom.server.close();
+  const off = await startApp({ START_KEYWORD: '' });
+  assert.match((await say(off.base, 'o1', '23278333000', 'hi')).body.replies[0], /Which district/);
+  off.server.close();
 });

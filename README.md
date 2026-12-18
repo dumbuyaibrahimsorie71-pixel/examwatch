@@ -52,13 +52,13 @@ Open http://localhost:3000 and http://localhost:3000/health.
 
 ## WhatsApp reporting bot
 
-People can send a report to the ExamWatch WhatsApp number as a short chat. The bot asks for the district, exam centre, exam and paper, date and time, what happened, and whether the reporter saw it or was told. It shows a summary, and after the reporter replies YES it saves the report and gives a reference such as `EW-ABC12`. Sending `STATUS EW-ABC12` checks a report. `CANCEL` stops a report.
+People send the start word (2220 by default, set with `START_KEYWORD`) to the ExamWatch WhatsApp number and then answer a short chat. Any other first message gets a short menu. The bot asks for the district, exam centre, exam and paper, date and time, what happened, and whether the reporter saw it or was told. It shows a summary, and after the reporter replies YES it saves the report and gives a reference such as `EW-ABC12`. Sending `STATUS EW-ABC12` checks a report. `CANCEL` stops a report.
 
 How it works:
 
 ```
 WhatsApp -> Meta Cloud API -> POST /webhook/whatsapp -> conversation flow -> data/store.json
-Staff tools -> GET /api/reports (x-api-key header)
+Staff tools -> GET /api/reports and PATCH /api/reports/:ref (x-api-key header)
 ```
 
 Privacy and safety choices:
@@ -68,6 +68,7 @@ Privacy and safety choices:
 - In production the webhook refuses any request that is not signed with `WHATSAPP_APP_SECRET`.
 - Repeated messages from WhatsApp are ignored, and each chat is limited to 5 reports a day.
 - Reports are kept in `data/`, which is not committed to Git.
+- Staff can change a report's status (Received, Under review, Escalated, Resolved, Closed) with an optional short note. The reporter sees it by sending `STATUS` with their reference. Because phone numbers are not stored, the bot cannot message people first.
 
 Try it without WhatsApp. Start the server, then in a second terminal run `node scripts/simulate-whatsapp.js http://localhost:3000/webhook/whatsapp` and chat as a pretend reporter. Run the automated tests with `npm test`.
 

@@ -6,6 +6,7 @@ const helmet = require('helmet');
 require('./lib/env').loadEnv(); // reads the optional .env file before settings are used
 const { Store } = require('./lib/store');
 const { createWhatsAppRouter } = require('./lib/router');
+const { getStartKeyword } = require('./lib/flow');
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -69,7 +70,10 @@ if (MOUNT) app.get(`${MOUNT}/health`, health);
 // so it is never stored in the repository.
 function siteConfig(req, res) {
   res.set('Cache-Control', 'no-store');
-  res.json({ whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '') });
+  res.json({
+    whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
+    startKeyword: getStartKeyword()
+  });
 }
 app.get('/config.json', siteConfig);
 if (MOUNT) app.get(`${MOUNT}/config.json`, siteConfig);

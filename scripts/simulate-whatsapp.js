@@ -24,11 +24,15 @@ const rl = readline.createInterface({ input: process.stdin, output: process.stdo
 console.log(`Pretend WhatsApp chat as ${phone}. Type a message and press Enter. Press Ctrl+C to quit.\n`);
 rl.setPrompt('you> ');
 rl.prompt();
-rl.on('line', async line => {
-  try {
-    for (const reply of await send(line)) console.log(`\nExamWatch:\n${reply}\n`);
-  } catch (err) {
-    console.log(`\nCould not reach the server: ${err.message}\n`);
-  }
-  rl.prompt();
+// Handle one line at a time, in order, even if several lines are pasted at once.
+let queue = Promise.resolve();
+rl.on('line', line => {
+  queue = queue.then(async () => {
+    try {
+      for (const reply of await send(line)) console.log(`\nExamWatch:\n${reply}\n`);
+    } catch (err) {
+      console.log(`\nCould not reach the server: ${err.message}\n`);
+    }
+    rl.prompt();
+  });
 });

@@ -459,7 +459,7 @@
       <button class="btn btn-primary" id="loginBtn" style="width:100%;">Sign In</button>
       <button type="button" id="openStatusLookupBtn" style="width:100%;background:none;border:none;color:var(--slate-600);font-size:12px;text-decoration:underline;margin-top:14px;cursor:pointer;">Submitted an anonymous report? Check its status →</button>
       <a id="waReportBtn" class="btn-wa" href="#" target="_blank" rel="noopener" style="display:none;">Report on WhatsApp</a>
-      <div class="wa-note" id="waNote" style="display:none;">Opens WhatsApp with a report template. Not an emergency service.</div>
+      <div class="wa-note" id="waNote" style="display:none;">Opens WhatsApp so you can start a report. Not an emergency service.</div>
     </div>
   </div>
   <div class="login-disclaimer">ExamWatch is an independent project. Not affiliated with WAEC.</div>
@@ -1017,9 +1017,9 @@
         <button class="btn btn-primary" id="waLoadBtn" type="button">Load reports</button>
         <span id="waMsg" style="font-size:12.5px;color:var(--slate-600);"></span>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" style="overflow-x:auto;">
         <table>
-          <thead><tr><th>Reference</th><th>Received</th><th>District</th><th>Centre</th><th>Exam</th><th>When</th><th>What happened</th><th>Source</th><th>Status</th></tr></thead>
+          <thead><tr><th>Reference</th><th>Received</th><th>District</th><th>Centre</th><th>Exam</th><th>When</th><th>What happened</th><th>Source</th><th>Status</th><th>Update status</th></tr></thead>
           <tbody id="waTableBody"></tbody>
         </table>
       </div>
@@ -2881,18 +2881,25 @@ document.getElementById("logoutBtn").addEventListener("click", ()=>{
 
 /* ================= ANONYMOUS STATUS LOOKUP ================= */
 /* ================= WHATSAPP REPORTS (staff page) ================= */
+let waStatuses = ["Received","Under review","Escalated","Resolved","Closed"];
 function waRows(list, message){
   const body = document.getElementById("waTableBody");
   if(!list.length){
-    body.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--slate-600);padding:26px;">${escapeHTML(message)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--slate-600);padding:26px;">${escapeHTML(message)}</td></tr>`;
     return;
   }
-  body.innerHTML = list.map(r => `<tr>
+  body.innerHTML = list.map(r => `<tr data-ref="${escapeHTML(r.ref)}">
     <td class="id-mono" style="white-space:nowrap;">${escapeHTML(r.ref)}</td>
     <td style="white-space:nowrap;">${escapeHTML(new Date(r.createdAt).toLocaleString())}</td>
     <td>${escapeHTML(r.district)}</td><td>${escapeHTML(r.centre)}</td><td>${escapeHTML(r.exam)}</td>
     <td>${escapeHTML(r.when)}</td><td>${escapeHTML(r.what)}</td>
-    <td>${r.firstHand ? "Saw it" : "Was told"}</td><td>${escapeHTML(r.status)}</td></tr>`).join("");
+    <td>${r.firstHand ? "Saw it" : "Was told"}</td>
+    <td>${escapeHTML(r.status)}${r.note ? `<div style="font-size:11px;color:var(--slate-600);margin-top:4px;">Note: ${escapeHTML(r.note)}</div>` : ""}</td>
+    <td style="min-width:200px;">
+      <select class="input wa-status" style="padding:5px 8px;font-size:12px;">${waStatuses.map(s => `<option${s === r.status ? " selected" : ""}>${escapeHTML(s)}</option>`).join("")}</select>
+      <input class="input wa-note-input" maxlength="200" placeholder="Note to reporter (optional)" style="margin-top:6px;padding:5px 8px;font-size:12px;">
+      <button type="button" class="btn btn-primary wa-save" style="margin-top:6px;padding:5px 12px;font-size:12px;">Save</button>
+    </td></tr>`).join("");
 }
 async function loadWaReports(){
   const input = document.getElementById("waKeyInput");
@@ -2911,11 +2918,35 @@ async function loadWaReports(){
     if(res.status === 503){ msg.textContent = "The staff service is not switched on for this server."; return; }
     if(!res.ok) throw new Error("status " + res.status);
     const data = await res.json();
+    if(Array.isArray(data.statuses) && data.statuses.length) waStatuses = data.statuses;
     try{ sessionStorage.setItem("ewStaffKey", key); }catch(e){}
     msg.textContent = data.reports.length + " report(s) loaded.";
     waRows(data.reports, "No WhatsApp reports have been received yet.");
   }catch(e){
     msg.textContent = "Could not reach the server.";
+  }
+}
+async function saveWaStatus(btn){
+  const row = btn.closest("tr");
+  const ref = row.dataset.ref;
+  const status = row.querySelector(".wa-status").value;
+  const note = row.querySelector(".wa-note-input").value;
+  const key = document.getElementById("waKeyInput").value.trim();
+  const msg = document.getElementById("waMsg");
+  btn.disabled = true;
+  try{
+    const res = await fetch("api/reports/" + encodeURIComponent(ref), {
+      method: "PATCH",
+      headers: { "x-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ status, note })
+    });
+    if(!res.ok) throw new Error("status " + res.status);
+    logAudit(roleDisplayName[currentRole] || "Staff", "Set WhatsApp report " + ref + " to " + status);
+    await loadWaReports();
+    msg.textContent = "Updated " + ref + " to " + status + ".";
+  }catch(e){
+    msg.textContent = "Could not update " + ref + ".";
+    btn.disabled = false;
   }
 }
 function initWaReports(){
@@ -2926,6 +2957,10 @@ function initWaReports(){
 }
 document.getElementById("waLoadBtn").addEventListener("click", loadWaReports);
 document.getElementById("waKeyInput").addEventListener("keydown", e => { if(e.key === "Enter") loadWaReports(); });
+document.getElementById("waTableBody").addEventListener("click", e => {
+  const btn = e.target.closest(".wa-save");
+  if(btn) saveWaStatus(btn);
+});
 
 /* ================= WHATSAPP REPORT BUTTON ================= */
 (function(){
@@ -2937,18 +2972,10 @@ document.getElementById("waKeyInput").addEventListener("keydown", e => { if(e.ke
     .then(cfg => {
       const num = cfg && String(cfg.whatsappNumber || "").replace(/\D/g,"");
       if(!num || num.length < 8) return;
-      const text = [
-        "ExamWatch report",
-        "(Not an emergency service. Please do not confront anyone, and do not send exam questions or answers.)",
-        "",
-        "District / community:",
-        "Centre or nearby landmark:",
-        "Examination and paper:",
-        "Date and time:",
-        "What I saw or heard:",
-        "Did I see it myself, or was I told? (first-hand / second-hand):"
-      ].join("\n");
+      const kw = String((cfg && cfg.startKeyword) || "");
+      const text = kw || "Hello";
       btn.href = "https://wa.me/" + num + "?text=" + encodeURIComponent(text);
+      if(note) note.textContent = kw ? "Opens WhatsApp with " + kw + " ready to send. Press Send to start a report. Not an emergency service." : "Opens WhatsApp. Press Send to start a report. Not an emergency service.";
       btn.style.display = "block";
       if(note) note.style.display = "block";
     })
